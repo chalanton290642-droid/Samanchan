@@ -1,0 +1,214 @@
+const SPREADSHEET_ID = "1qeCCm-JdJrReepbtsKAz62xK7RE9Butbt_EqP3kN3po";
+const DRIVE_FOLDER_ID = "1e5QPJDa4wlN8S7aMpntuGMhbe6Lqg7IB";
+
+function doPost(e) {
+  try {
+    const rawBody = e && e.postData ? e.postData.contents : "{}";
+    const requestData = rawBody ? JSON.parse(rawBody) : {};
+    const action = requestData.action;
+
+    if (action === "submit_plan") {
+      return handlePlanSubmission(requestData);
+    }
+
+    if (action === "book_supervision") {
+      return handleBookingSubmission(requestData);
+    }
+
+    return responseJson({
+      status: "error",
+      message: "ไม่พบคำสั่งทำงานที่ส่งมา (Invalid Action)"
+    });
+  } catch (error) {
+    Logger.log("doPost error: " + error.toString());
+    return responseJson({
+      status: "error",
+      message: "เกิดข้อผิดพลาดฝั่งคลาวด์: " + error.toString()
+    });
+  }
+}
+
+function handlePlanSubmission(data) {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const sheet = ss.getSheetByName("DB_แผนนิเทศการสอน") || ss.getSheets()[0];
+  const folder = DriveApp.getFolderById(DRIVE_FOLDER_ID);
+
+  const uploadItems = [];
+
+  if (Array.isArray(data.files) && data.files.length > 0) {
+    uploadItems.push(...data.files);
+  } else if (data.fileName && data.fileData) {
+    uploadItems.push({
+      name: data.fileName,
+      base64: data.fileData
+    });
+  }
+
+  const fileUrls = [];
+
+  uploadItems.forEach((fileObj) => {
+    try {
+      const base64Content = parseBase64Content(fileObj.base64);
+      const mimeType = resolveMimeType(fileObj.base64, fileObj.name);
+
+      Logger.log("upload start: " + fileObj.name);
+      Logger.log("mimeType: " + mimeType);
+      Logger.log("base64 length: " + base64Content.length);
+
+      const decodedBytes = Utilities.base64Decode(base64Content);
+      Logger.log("decoded bytes: " + decodedBytes.length);
+
+      const blob = Utilities.newBlob(decodedBytes, mimeType, fileObj.name);
+      Logger.log("blob created: " + blob.getName() + " | " + blob.getContentType() + " | " + blob.getBytes().length);
+
+      const uploadedFile = folder.createFile(blob);
+      Logger.log("uploaded file id: " + uploadedFile.getId());
+
+      const fileUrl = uploadedFile.getUrl();
+      Logger.log("fileUrl: " + fileUrl);
+
+      fileUrls.push(fileUrl);
+
+      try {
+        uploadedFile.setSharing(
+          DriveApp.Access.ANYONE_WITH_LINK,
+          DriveApp.Permission.VIEW
+        );
+      } catch (shareErr) {
+        Logger.log("setSharing failed (link still saved): " + shareErr);
+      }
+    } catch (err) {
+      const errorMessage = err && err.toString ? err.toString() : String(err);
+      Logger.log("upload failed for " + (fileObj.name || "unknown"));
+      Logger.log("error: " + errorMessage);
+      Logger.log("stack: " + (err && err.stack ? err.stack : "no stack"));
+      fileUrls.push("ERROR: " + (fileObj.name || "unknown") + " -> " + errorMessage);
+    }
+  });
+
+  const timestamp = new Date();
+  const formattedDateTime = Utilities.formatDate(timestamp, "GMT+7", "dd/MM/yyyy HH:mm:ss") + " น.";
+  const planId = "PLAN-" + timestamp.getTime().toString().slice(-4);
+
+  sheet.appendRow([
+    planId,
+    formattedDateTime,
+    data.teacher || "-",
+    data.subject || "-",
+    data.department || "-",
+    data.grade || "-",
+    data.unit || "-",
+    fileUrls.length > 0 ? fileUrls.join(", ") : "-",
+    "รอตรวจ",
+    "-"
+  ]);
+
+  return responseJson({
+    status: "success",
+    message: "บันทึกข้อมูลและไฟล์ลงระบบออนไลน์คลาวด์สำเร็จแล้ว",
+    planId: planId,
+    fileUrls: fileUrls
+  });
+}
+
+function handleBookingSubmission(data) {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const sheet = ss.getSheetByName("DB_คิวจองนิเทศ") || ss.insertSheet("DB_คิวจองนิเทศ");
+
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(["ID การจอง", "วันเวลาจองระบบ", "ครูผู้ขอรับการนิเทศ", "วันที่เรียนนิเทศ", "วันประจำสัปดาห์", "คาบและช่วงเวลา"]);
+  }
+
+  const timestamp = new Date();
+  const formattedDateTime = Utilities.formatDate(timestamp, "GMT+7", "dd/MM/yyyy HH:mm:ss") + " น.";
+  const bookingId = "BOOK-" + timestamp.getTime().toString().slice(-4);
+
+  const thaiFormattedDate = convertToThaiDate(data.date);
+
+  sheet.appendRow([
+    bookingId,
+    formattedDateTime,
+    data.teacher,
+    thaiFormattedDate,
+    data.day,
+    data.period
+  ]);
+
+  return responseJson({
+    status: "success",
+    message: "ซิงค์บันทึกข้อมูลการจองนิเทศลงชีทสำเร็จแล้ว",
+    bookingId: bookingId
+  });
+}
+
+function parseBase64Content(base64Data) {
+  if (!base64Data) return "";
+
+  const parts = String(base64Data).split(",");
+  if (parts.length > 1) {
+    return parts[1];
+  }
+
+  return String(base64Data);
+}
+
+function resolveMimeType(base64Data, fileName) {
+  if (typeof base64Data === "string" && base64Data.includes(";")) {
+    const mimePart = base64Data.substring(5, base64Data.indexOf(";"));
+    if (mimePart) {
+      return mimePart;
+    }
+  }
+
+  const ext = String(fileName || "").split(".").pop().toLowerCase();
+  const mimeMap = {
+    pdf: "application/pdf",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    doc: "application/msword",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    xls: "application/vnd.ms-excel",
+    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ppt: "application/vnd.ms-powerpoint",
+    pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+  };
+
+  return mimeMap[ext] || "application/octet-stream";
+}
+
+function convertToThaiDate(dateString) {
+  if (!dateString) {
+    return "ไม่ได้ระบุ";
+  }
+
+  const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  const parts = dateString.split("-");
+  if (parts.length !== 3) {
+    return "ไม่ได้ระบุ";
+  }
+
+  const day = parseInt(parts[2], 10);
+  const monthIndex = parseInt(parts[1], 10) - 1;
+  const year = parseInt(parts[0], 10) + 543;
+
+  return `${day} ${months[monthIndex]} ${year}`;
+}
+
+function responseJson(output) {
+  return ContentService.createTextOutput(JSON.stringify(output))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet() {
+  return responseJson({
+    status: "success",
+    message: "ระบบเชื่อมคลาวด์ Google Workspace พร้อมใช้งานออนไลน์แล้ว!"
+  });
+}
+
+function triggerAuthToken() {
+  Logger.log("กำลังทดสอบเรียกใช้งานระบบจัดการไฟล์ Google Drive...");
+  const root = DriveApp.getRootFolder();
+  Logger.log("ยืนยันสิทธิ์เข้าถึงสำเร็จ! โฟลเดอร์เริ่มต้นของคุณคือ: " + root.getName());
+}

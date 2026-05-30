@@ -1,0 +1,1738 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบส่งแผนการสอนและจองนิเทศการสอนออนไลน์</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-indigo-900 text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="bg-white p-2 rounded-lg shadow-md">
+                    <img src="logo.png.jpg" alt="โลโก้โรงเรียน" class="w-10 h-10 object-contain">
+            </div>
+                <div>
+                    <h1 class="text-lg font-bold leading-tight">ระบบส่งแผนการสอนและจองนิเทศการสอน</h1>
+                    <p class="text-xs text-indigo-200">โรงเรียนวัดราษฎร์สมานฉันท์</p>
+                </div>
+            </div>
+            
+            <!-- Quick Role Switcher -->
+            <div class="flex items-center bg-indigo-950/60 p-1.5 rounded-full border border-indigo-700/50">
+                <button id="btn-role-teacher" onclick="switchRole('teacher')" class="px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all duration-300 bg-indigo-600 text-white shadow-sm">
+                    <i data-lucide="user" class="w-3.5 h-3.5"></i>
+                    บทบาทคุณครู
+                </button>
+                <button id="btn-role-director" onclick="switchRole('director')" class="px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all duration-300 text-indigo-300 hover:text-white">
+                    <i data-lucide="lock" class="w-3.5 h-3.5" id="role-director-lock-icon"></i>
+                    บทบาทผู้อำนวยการ
+                </button>
+                <!-- Logout Button for Director -->
+                <button id="btn-director-logout" onclick="logoutDirector()" class="hidden ml-2 px-3 py-1.5 rounded-full text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white flex items-center gap-1 transition-all">
+                    <i data-lucide="log-out" class="w-3 h-3"></i>
+                    ออกระบบ ผอ.
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Wrapper -->
+    <main class="max-w-7xl mx-auto px-4 py-6">
+        
+        <!-- Status Notification Banner -->
+        <div id="role-banner" class="bg-indigo-50 border-l-4 border-indigo-500 p-4 rounded-r-xl mb-6 flex items-center justify-between shadow-sm">
+            <div class="flex items-center space-x-3">
+                <div class="bg-indigo-100 p-2 rounded-full text-indigo-600" id="role-icon-container">
+                    <i data-lucide="user" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <p class="text-xs text-slate-500 font-medium uppercase tracking-wider">โหมดการจำลองระบบปัจจุบัน</p>
+                    <p class="font-bold text-slate-800" id="role-text">คุณกำลังเข้าใช้งานในฐานะ: คุณครูผู้สอน (สามารถส่งแผนการสอน และจองการนิเทศได้)</p>
+                </div>
+            </div>
+            <!-- Dynamic Connection Status Badge -->
+            <div id="connection-status-badge" class="text-xs bg-amber-100 text-amber-800 border border-amber-200 px-3 py-1.5 rounded-full font-semibold hidden md:flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                <span>โหมดจำลองระบบ (ยังไม่ได้เชื่อมต่อ Apps Script)</span>
+            </div>
+        </div>
+
+        <!-- Sidebar + Main Content Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            
+            <!-- Side Navigation Menu -->
+            <aside class="lg:col-span-1 space-y-4">
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3 px-2">เมนูการทำงาน</p>
+                    <nav class="space-y-1">
+                        <button onclick="switchTab('dashboard')" id="nav-dashboard" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors bg-indigo-50 text-indigo-600">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                                แผงควบคุม (Dashboard)
+                            </span>
+                            <span class="text-xs bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full" id="badge-total-plans">3</span>
+                        </button>
+                        
+                        <button onclick="switchTab('submit-plan')" id="nav-submit-plan" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-slate-600 hover:bg-slate-50 hover:text-indigo-600">
+                            <i data-lucide="file-text" class="w-4 h-4"></i>
+                            ส่งแผนการสอนออนไลน์
+                        </button>
+                        
+                        <button onclick="switchTab('booking')" id="nav-booking" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-slate-600 hover:bg-slate-50 hover:text-indigo-600">
+                            <i data-lucide="calendar" class="w-4 h-4"></i>
+                            จองการนิเทศออนไลน์
+                        </button>
+                        
+                        <button onclick="switchTab('database-sync')" id="nav-database-sync" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-emerald-600 hover:bg-emerald-50">
+                            <i data-lucide="database" class="w-4 h-4"></i>
+                            สถิติส่งงาน Real-time
+                        </button>
+                    </nav>
+                </div>
+
+                <!-- Live Statistics Widget -->
+                <div class="bg-gradient-to-br from-indigo-800 to-indigo-950 text-white p-5 rounded-2xl shadow-md space-y-4">
+                    <div>
+                        <h4 class="font-bold text-sm">สถิติระบบนิเทศสัปดาห์นี้</h4>
+                        <p class="text-xs text-indigo-200">ประมวลผลข้อมูล Real-time</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 pt-2">
+                        <div class="bg-indigo-900/50 p-3 rounded-xl border border-indigo-700/30">
+                            <p class="text-2xl font-bold" id="stat-approved">1</p>
+                            <p class="text-[10px] text-indigo-300 font-medium">แผนที่อนุมัติแล้ว</p>
+                        </div>
+                        <div class="bg-indigo-900/50 p-3 rounded-xl border border-indigo-700/30">
+                            <p class="text-2xl font-bold" id="stat-booked">1</p>
+                            <p class="text-[10px] text-indigo-300 font-medium">คิวนัดนิเทศ</p>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Main Interactive Content Panel -->
+            <section class="lg:col-span-3 space-y-6">
+
+                <!-- TAB 1: DASHBOARD -->
+                <div id="tab-dashboard" class="space-y-6">
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <h2 class="text-xl font-bold text-slate-800 mb-2 flex items-center gap-2">
+                            <i data-lucide="layout-dashboard" class="text-indigo-600"></i>
+                            ระบบติดตามผลและประเมินผลแผนการสอนสัปดาห์ปัจจุบัน
+                        </h2>
+                        <p class="text-slate-500 text-sm">คุณครูสามารถตรวจสอบสถานะการอนุมัติแผนการสอน และการยืนยันนัดหมายเข้าห้องเรียนนิเทศโดยผู้อำนวยการโรงเรียนได้ที่นี่</p>
+                    </div>
+
+                    <!-- Filter & Lists -->
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 border-b border-slate-100 pb-4">
+                            <div>
+                                <h3 class="font-bold text-lg text-slate-800">ประวัติการส่งแผนการสอนของท่าน</h3>
+                                <p class="text-xs text-slate-400">แสดงผลล่าสุดสลับตามบทบาทที่ท่านเลือก</p>
+                            </div>
+                            <div class="flex gap-2">
+                                <span class="bg-amber-100 text-amber-800 text-xs px-3 py-1.5 rounded-full font-semibold flex items-center gap-1">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                    มีแผนรอตรวจ <span class="ml-1" id="badge-pending-plans">1</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Plans List Container -->
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="text-xs font-semibold text-slate-400 uppercase tracking-wider bg-slate-50 border-b border-slate-100">
+                                        <th class="py-3 px-4">วันเวลาส่งแผน</th>
+                                        <th class="py-3 px-4">ผู้ส่ง / วิชา</th>
+                                        <th class="py-3 px-4">กลุ่มสาระ / ชั้น</th>
+                                        <th class="py-3 px-4">ชื่อแผน / ไฟล์แนบ</th>
+                                        <th class="py-3 px-4">สถานะการตรวจ</th>
+                                        <th class="py-3 px-4 text-center">ข้อคิดเห็น / ไฟล์แนบกลับ</th>
+                                        <th class="py-3 px-4 text-right">การจัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dashboard-plans-table-body" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Populated dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Booked Schedules Container -->
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <div class="border-b border-slate-100 pb-4 mb-4">
+                            <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+                                <i data-lucide="calendar-check" class="text-emerald-500"></i>
+                                ตารางการนิเทศการสอนที่จองแล้วประจำสัปดาห์
+                            </h3>
+                            <p class="text-xs text-slate-400">สถานะคิวนิเทศออนไลน์ของคุณครูแต่ละท่าน</p>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="booked-list-container">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: SUBMIT PLAN FORM -->
+                <div id="tab-submit-plan" class="hidden space-y-6">
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <div class="border-b border-slate-100 pb-4 mb-6">
+                            <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                                <i data-lucide="file-plus" class="text-indigo-600"></i>
+                                แบบฟอร์มออนไลน์ส่งแผนการสอนรายสัปดาห์
+                            </h2>
+                            <p class="text-sm text-slate-500">ผู้รับการตรวจสอบแผนและลงนามกำกับคือ: <strong>ผู้อำนวยการโรงเรียนวัดราษฎร์สมานฉันท์</strong></p>
+                        </div>
+
+                        <!-- Interactive Form -->
+                        <form id="plan-submission-form" onsubmit="handleFormSubmission(event)" class="space-y-6">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                
+                                <!-- Name Input -->
+                                <div>
+                                    <label class="block text-sm font-semibold text-slate-700 mb-2">ชื่อ - นามสกุล ผู้สอน <span class="text-red-500">*</span></label>
+                                    <div class="relative">
+                                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                                            <i data-lucide="user" class="w-4 h-4"></i>
+                                        </span>
+                                        <input type="text" id="teacher-name" required placeholder="เช่น ครูสมชาย ตั้งใจสอน" 
+                                            class="pl-10 w-full rounded-xl border border-slate-200 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                    </div>
+                                </div>
+
+                                <!-- Department Group Dropdown -->
+                                <div>
+                                    <label class="block text-sm font-semibold text-slate-700 mb-2">กลุ่มสาระการเรียนรู้ <span class="text-red-500">*</span></label>
+                                    <select id="department-group" required class="w-full rounded-xl border border-slate-200 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white">
+                                        <option value="" disabled selected>-- เลือกกลุ่มสาระการเรียนรู้ --</option>
+                                        <option value="วิทยาศาสตร์และเทคโนโลยี">กลุ่มสาระการเรียนรู้วิทยาศาสตร์และเทคโนโลยี</option>
+                                        <option value="คณิตศาสตร์">กลุ่มสาระการเรียนรู้คณิตศาสตร์</option>
+                                        <option value="ภาษาไทย">กลุ่มสาระการเรียนรู้ภาษาไทย</option>
+                                        <option value="ภาษาต่างประเทศ">กลุ่มสาระการเรียนรู้ภาษาต่างประเทศ</option>
+                                        <option value="สังคมศึกษา ศาสนา และวัฒนธรรม">กลุ่มสาระการเรียนรู้สังคมศึกษา ศาสนา และวัฒนธรรม</option>
+                                        <option value="ศิลปะ">กลุ่มสาระการเรียนรู้ศิลปะ</option>
+                                        <option value="การงานอาชีพ">กลุ่มสาระการเรียนรู้การงานอาชีพ</option>
+                                        <option value="สุขศึกษาและพลศึกษา">กลุ่มสาระการเรียนรู้สุขศึกษาและพลศึกษา</option>
+                                        <option value="การศึกษาปฐมวัย">การศึกษาปฐมวัย</option>
+                                    </select>
+                                </div>
+
+                                <!-- Grade Level -->
+                                <div>
+                                    <label class="block text-sm font-semibold text-slate-700 mb-2">ระดับชั้น <span class="text-red-500">*</span></label>
+                                    <select id="grade-level" required class="w-full rounded-xl border border-slate-200 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white">
+                                        <option value="" disabled selected>-- เลือกระดับชั้นเรียน --</option>
+                                        <option value="ปฐมวัย (อนุบาล 1-3)">ปฐมวัย (อนุบาล 1-3)</option>
+                                        <option value="ประถมศึกษาปีที่ 1">ประถมศึกษาปีที่ 1</option>
+                                        <option value="ประถมศึกษาปีที่ 2">ประถมศึกษาปีที่ 2</option>
+                                        <option value="ประถมศึกษาปีที่ 3">ประถมศึกษาปีที่ 3</option>
+                                        <option value="ประถมศึกษาปีที่ 4">ประถมศึกษาปีที่ 4</option>
+                                        <option value="ประถมศึกษาปีที่ 5">ประถมศึกษาปีที่ 5</option>
+                                        <option value="ประถมศึกษาปีที่ 6">ประถมศึกษาปีที่ 6</option>
+                                        <option value="มัธยมศึกษาปีที่ 1">มัธยมศึกษาปีที่ 1</option>
+                                        <option value="มัธยมศึกษาปีที่ 2">มัธยมศึกษาปีที่ 2</option>
+                                        <option value="มัธยมศึกษาปีที่ 3">มัธยมศึกษาปีที่ 3</option>
+                                        <option value="มัธยมศึกษาปีที่ 4">มัธยมศึกษาปีที่ 4</option>
+                                        <option value="มัธยมศึกษาปีที่ 5">มัธยมศึกษาปีที่ 5</option>
+                                        <option value="มัธยมศึกษาปีที่ 6">มัธยมศึกษาปีที่ 6</option>
+                                    </select>
+                                </div>
+
+                                <!-- Subject Name -->
+                                <div>
+                                    <label class="block text-sm font-semibold text-slate-700 mb-2">รายวิชา <span class="text-red-500">*</span></label>
+                                    <div class="relative">
+                                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                                            <i data-lucide="book-open" class="w-4 h-4"></i>
+                                        </span>
+                                        <input type="text" id="subject-name" required placeholder="เช่น วินัยและโครงสร้างคอมพิวเตอร์" 
+                                            class="pl-10 w-full rounded-xl border border-slate-200 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                    </div>
+                                </div>
+
+                                <!-- Learning Unit -->
+                                <div class="md:col-span-2">
+                                    <label class="block text-sm font-semibold text-slate-700 mb-2">หน่วยการเรียนรู้ที่และชื่อหัวข้อหน่วยการเรียนรู้ <span class="text-red-500">*</span></label>
+                                    <input type="text" id="learning-unit" required placeholder="เช่น หน่วยที่ 3: ระบบเทคโนโลยีสารสนเทศสมัยใหม่" 
+                                        class="w-full rounded-xl border border-slate-200 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                </div>
+
+                                <!-- File Attachment (At least 1 file, with preview feature) -->
+                                <div class="md:col-span-2">
+                                    <label class="block text-sm font-semibold text-slate-700 mb-2">แนบไฟล์แผนการสอน (อย่างน้อย 1 ไฟล์ขึ้นไป) <span class="text-red-500">*</span></label>
+                                    <div class="border-2 border-dashed border-indigo-200 hover:border-indigo-400 transition-colors rounded-2xl bg-indigo-50/20 p-6 text-center cursor-pointer relative" id="dropzone">
+                                        <input type="file" id="lesson-plan-files" multiple required onchange="handleFileSelection(event)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                                        <div class="space-y-2 pointer-events-none">
+                                            <i data-lucide="cloud-upload" class="w-10 h-10 mx-auto text-indigo-500"></i>
+                                            <p class="text-slate-600 font-medium text-sm">คลิกเพื่ออัปโหลด หรือลากไฟล์มาวางที่นี่</p>
+                                            <p class="text-xs text-slate-400">รองรับไฟล์แผนการสอนรูปแบบ PDF, DOCX, JPEG, PNG</p>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- File Preview Deck -->
+                                    <div class="mt-4 hidden" id="file-preview-deck-container">
+                                        <p class="text-xs font-bold text-indigo-900 mb-2 flex items-center gap-1">
+                                            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                            แสดงตัวอย่างไฟล์ที่เลือกอัปโหลด (File Previews)
+                                        </p>
+                                        <div id="file-previews-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <!-- Dynamic File Previews -->
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="flex justify-end pt-4 border-t border-slate-100">
+                                <button type="submit" id="btn-submit-plan-form" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm px-6 py-3 rounded-xl shadow-md transition-all flex items-center gap-2">
+                                    <i data-lucide="send" class="w-4 h-4"></i>
+                                    <span>ส่งแผนการสอนออนไลน์</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- TAB 3: BOOKING ONLINE SYSTEM -->
+                <div id="tab-booking" class="hidden space-y-6">
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <div class="border-b border-slate-100 pb-4 mb-4">
+                            <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                                <i data-lucide="calendar" class="text-indigo-600"></i>
+                                ระบบจองการนิเทศการสอนสัปดาห์ปัจจุบัน
+                            </h2>
+                            <p class="text-sm text-slate-500">กรุณาเลือกวัน และคาบเรียนที่ต้องการนัดหมายให้ผู้อำนวยการเข้าเยี่ยมนิเทศการสอนผ่านตารางสอน Interactive ด้านล่างนี้</p>
+                        </div>
+
+                        <!-- Guide and visual cues -->
+                        <div class="flex flex-wrap items-center gap-4 text-xs font-medium text-slate-500 bg-slate-50 p-3 rounded-xl mb-6">
+                            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-white border border-slate-200"></span> ว่างพร้อมจอง</span>
+                            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-indigo-500"></span> คาบที่ท่านกำลังจอง</span>
+                            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-slate-300"></span> คาบที่ครูท่านอื่นจองแล้ว</span>
+                        </div>
+
+                        <!-- Schedule Grid Matrix (Interactive Table) -->
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-center border-collapse min-w-[700px]">
+                                <thead>
+                                    <tr class="bg-slate-100 text-slate-700 text-xs font-bold border-b border-slate-200">
+                                        <th class="py-3 px-2 border border-slate-200">วัน / คาบ</th>
+                                        <th class="py-3 px-2 border border-slate-200">คาบ 1<br><span class="font-normal text-[10px]">09.00-10.00</span></th>
+                                        <th class="py-3 px-2 border border-slate-200">คาบ 2<br><span class="font-normal text-[10px]">10.00-11.00</span></th>
+                                        <th class="py-3 px-2 border border-slate-200">คาบ 3<br><span class="font-normal text-[10px]">11.00-12.00</span></th>
+                                        <th class="py-3 px-2 border border-slate-200 bg-slate-200 text-slate-500">พักกลางวัน<br><span class="font-normal text-[10px]">12.00-13.00</span></th>
+                                        <th class="py-3 px-2 border border-slate-200">คาบ 4<br><span class="font-normal text-[10px]">13.00-14.00</span></th>
+                                        <th class="py-3 px-2 border border-slate-200">คาบ 5<br><span class="font-normal text-[10px]">14.00-15.00</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="interactive-timetable-body" class="text-xs">
+                                    <!-- Populated programmatically -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Form details showing current selection -->
+                        <div class="mt-8 bg-slate-50 p-6 rounded-2xl border border-slate-100">
+                            <h3 class="font-bold text-slate-800 mb-4 flex items-center gap-1.5 text-base">
+                                <i data-lucide="check-circle" class="text-indigo-600 w-5 h-5"></i>
+                                กรอกข้อมูลยืนยันรับการนิเทศการสอน
+                            </h3>
+
+                            <form id="booking-confirmation-form" onsubmit="handleBookingSubmission(event)" class="space-y-4">
+                                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">ชื่อคุณครูผู้ขอรับการนิเทศ <span class="text-red-500">*</span></label>
+                                        <input type="text" id="booking-teacher-name" required placeholder="ระบุชื่อ-นามสกุลของคุณครู" 
+                                            class="w-full bg-white border border-slate-200 rounded-xl p-3 text-sm font-semibold text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">ระบุวันที่ในปฏิทิน <span class="text-red-500">*</span></label>
+                                        <input type="date" id="booking-calendar-date" required 
+                                            class="w-full bg-white border border-slate-200 rounded-xl p-3 text-sm font-semibold text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">วันเรียนนิเทศการสอน</label>
+                                        <input type="text" id="display-day" readonly placeholder="คลิกเลือกคาบบนตารางสอน" 
+                                            class="w-full bg-slate-100 border border-slate-200 rounded-xl p-3 text-sm font-semibold text-slate-600 shadow-sm focus:outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">คาบเรียนและช่วงเวลา</label>
+                                        <input type="text" id="display-period" readonly placeholder="คลิกเลือกคาบบนตารางสอน" 
+                                            class="w-full bg-slate-100 border border-slate-200 rounded-xl p-3 text-sm font-semibold text-slate-600 shadow-sm focus:outline-none">
+                                    </div>
+                                </div>
+                                
+                                <div class="flex justify-end pt-2">
+                                    <button type="submit" id="btn-submit-booking" disabled class="w-full md:w-auto bg-slate-300 text-slate-500 cursor-not-allowed font-bold text-sm px-8 py-3.5 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2">
+                                        <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                                        <span>ยืนยันการจองนิเทศ</span>
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 4: DATABASE SIMULATION LOGS (GOOGLE SHEETS & DRIVE) -->
+                <div id="tab-database-sync" class="hidden space-y-6">
+                    <div class="bg-gradient-to-br from-emerald-800 to-teal-900 text-white p-6 rounded-2xl shadow-md">
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                            <div>
+                                <h2 class="text-xl font-bold flex items-center gap-2">
+                                    <i data-lucide="database"></i>
+                                    ระบบเชื่อมต่อคลาวด์วิชาการของโรงเรียน
+                                </h2>
+                                <p class="text-sm text-emerald-100">ข้อมูลทั้งหมดจะถูกซิงค์เพื่อบันทึกใน Google Sheets และอัปโหลดเข้า Google Drive แบบเรียลไทม์</p>
+                            </div>
+                            <button onclick="exportGoogleSheetToCSV()" class="bg-white text-emerald-900 hover:bg-emerald-50 px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow">
+                                <i data-lucide="download" class="w-4 h-4"></i>
+                                โหลดรายงานจำลอง (.CSV)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Side-by-Side Sheet & Drive -->
+                    <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                        
+                        <!-- 1. Google Sheets Sim -->
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                            <h3 class="font-bold text-lg text-slate-800 mb-3 flex items-center gap-2">
+                                <img src="https://ssl.gstatic.com/docs/spreadsheets/spreadsheets_2020q4_48dp.png" class="w-5 h-5" alt="Google Sheets Logo">
+                                จำลองฐานข้อมูล Google Sheets
+                            </h3>
+                            <div class="overflow-x-auto border border-slate-100 rounded-xl">
+                                <table class="w-full text-left text-xs text-slate-600 border-collapse">
+                                    <thead class="bg-slate-50 font-semibold border-b border-slate-100">
+                                        <tr>
+                                            <th class="p-3">ID</th>
+                                            <th class="p-3">ครูผู้สอน</th>
+                                            <th class="p-3">วิชา/ชั้น</th>
+                                            <th class="p-3">วันเวลาส่งแผน</th>
+                                            <th class="p-3">สถานะประเมิน</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="sheet-sim-table-body" class="divide-y divide-slate-100 font-mono">
+                                        <!-- Populated dynamically -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- 2. Google Drive Sim -->
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                            <h3 class="font-bold text-lg text-slate-800 mb-3 flex items-center gap-2">
+                                <img src="https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_48dp.png" class="w-5 h-5" alt="Google Drive Logo">
+                                คลังเก็บไฟล์ Google Drive
+                            </h3>
+                            <div class="space-y-2 max-h-[300px] overflow-y-auto" id="drive-sim-vault">
+                                <!-- Populated dynamically -->
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <!-- Interactive Custom File Preview Modal -->
+    <div id="preview-modal" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 hidden animate-fade-in">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+            <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="file-text" class="text-indigo-400 w-5 h-5"></i>
+                    <span class="font-bold text-sm truncate" id="modal-title">ตัวอย่างไฟล์แผนการสอน</span>
+                </div>
+                <button onclick="closePreviewModal()" class="text-slate-400 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto flex-1 bg-slate-50 flex items-center justify-center" id="modal-content">
+                <!-- Content injected here (Image or fallback icon) -->
+            </div>
+            <div class="bg-slate-100 p-4 flex justify-end">
+                <button onclick="closePreviewModal()" class="bg-slate-800 text-white px-5 py-2 rounded-xl text-sm font-semibold hover:bg-slate-700 transition-colors">
+                    ปิดหน้าต่าง
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Director Login Modal (Strict Access Protection) -->
+    <div id="director-login-modal" class="fixed inset-0 bg-slate-900/70 z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-100 animate-fade-in">
+            <div class="bg-indigo-950 text-white p-6 text-center relative">
+                <div class="bg-indigo-600/20 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <i data-lucide="shield-alert" class="w-8 h-8 text-indigo-400"></i>
+                </div>
+                <h3 class="font-bold text-lg">เข้าสู่ระบบสำหรับผู้อำนวยการ</h3>
+                <p class="text-xs text-indigo-200 mt-1">พื้นที่ควบคุมเฉพาะบทบาทประเมินวิชาการโรงเรียน</p>
+                <button onclick="closeLoginModal()" class="absolute top-4 right-4 text-indigo-300 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="submitDirectorLogin(event)" class="p-6 space-y-4">
+                <div id="login-error-msg" class="hidden bg-rose-50 border border-rose-100 text-rose-700 p-3 rounded-xl text-xs font-semibold flex items-center gap-2">
+                    <i data-lucide="alert-circle" class="w-4 h-4 flex-shrink-0"></i>
+                    <span>ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง!</span>
+                </div>
+                
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">ชื่อผู้ใช้งาน (Username)</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                            <i data-lucide="user" class="w-4 h-4"></i>
+                        </span>
+                        <input type="text" id="login-username" required placeholder="ระบุชื่อผู้ใช้งาน" 
+                            class="pl-10 w-full rounded-xl border border-slate-200 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">รหัสผ่าน (Password)</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                            <i data-lucide="key" class="w-4 h-4"></i>
+                        </span>
+                        <input type="password" id="login-password" required placeholder="ระบุรหัสผ่าน" 
+                            class="pl-10 w-full rounded-xl border border-slate-200 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+
+                <!-- Sandbox Account Hint -->
+                <div class="bg-indigo-50 border-l-2 border-indigo-500 p-3 rounded-r-xl text-[11px] text-indigo-950 font-medium space-y-0.5">
+                    <p class="font-bold flex items-center gap-1 text-indigo-900"><i data-lucide="info" class="w-3.5 h-3.5"></i> บัญชีสำหรับทดสอบระบบ:</p>
+                    <p>• ชื่อผู้ใช้: <code class="bg-indigo-100 px-1 rounded font-bold text-slate-900">director</code></p>
+                    <p class="hidden">• รหัสผ่าน: <code class="bg-indigo-100 px-1 rounded font-bold text-slate-900">115599</code></p>
+                </div>
+
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="closeLoginModal()" class="w-1/2 bg-slate-100 text-slate-600 hover:bg-slate-200 py-2.5 rounded-xl text-xs font-bold transition-all">
+                        ยกเลิก
+                    </button>
+                    <button type="submit" class="w-1/2 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl text-xs font-bold shadow-md transition-all">
+                        เข้าสู่ระบบ
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Interactive Director Feedback Modal -->
+    <div id="feedback-modal" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
+            <div class="bg-indigo-900 text-white p-4 flex justify-between items-center">
+                <h3 class="font-bold text-sm flex items-center gap-2">
+                    <i data-lucide="clipboard-signature"></i>
+                    ส่งผลการประเมินแผนและแนบไฟล์กลับ (ผอ. ลงนาม)
+                </h3>
+                <button onclick="closeFeedbackModal()" class="text-indigo-200 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="saveDirectorFeedback(event)" class="p-6 space-y-4">
+                <input type="hidden" id="feedback-plan-id">
+                
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1.5">ผลการตรวจประเมิน</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <label class="border-2 border-emerald-100 rounded-xl p-2.5 flex items-center gap-1.5 cursor-pointer hover:bg-emerald-50 bg-white checked-sibling:border-emerald-500">
+                            <input type="radio" name="plan-status" value="ตรวจแล้ว" checked class="accent-emerald-600">
+                            <span class="text-xs font-bold text-emerald-800">ตรวจแล้ว</span>
+                        </label>
+                        <label class="border-2 border-rose-100 rounded-xl p-2.5 flex items-center gap-1.5 cursor-pointer hover:bg-rose-50 bg-white checked-sibling:border-rose-500">
+                            <input type="radio" name="plan-status" value="แก้ไข" class="accent-rose-600">
+                            <span class="text-xs font-bold text-rose-800">แก้ไข</span>
+                        </label>
+                        <label class="border-2 border-amber-100 rounded-xl p-2.5 flex items-center gap-1.5 cursor-pointer hover:bg-amber-50 bg-white checked-sibling:border-amber-500">
+                            <input type="radio" name="plan-status" value="รอตรวจ" class="accent-amber-600">
+                            <span class="text-xs font-bold text-amber-800">รอตรวจ</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">ข้อคิดเห็น / คำแนะนำจากผู้ประเมิน</label>
+                    <textarea id="director-comments" required rows="3" placeholder="ระบุคอมเมนต์เพื่อนำไปแก้ไขหรือชื่นชมการวางแผนการเรียนรู้..." 
+                        class="w-full rounded-xl border border-slate-200 p-3 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">แนบไฟล์ข้อคิดเห็นที่ลงนามแล้วกลับ (ผอ. ลงนามแนบกลับ)</label>
+                    <input type="file" id="director-attach-file" onchange="handleDirectorFileSelection(event)" class="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+                    <div class="mt-2 text-xs text-indigo-600 font-medium hidden" id="director-file-badge"></div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-4 border-t border-slate-100">
+                    <button type="button" onclick="closeFeedbackModal()" class="bg-slate-100 text-slate-600 hover:bg-slate-200 px-4 py-2 rounded-xl text-xs font-bold">ยกเลิก</button>
+                    <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-bold">บันทึกผลการประเมิน</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Fullscreen custom Notification Toasts System -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-10 opacity-0 pointer-events-none transition-all duration-300">
+        <div class="bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 border border-slate-700">
+            <span class="text-emerald-400" id="toast-icon">
+                <i data-lucide="check-circle" class="w-5 h-5"></i>
+            </span>
+            <span class="text-xs font-semibold" id="toast-message">บันทึกรายการสำเร็จ!</span>
+        </div>
+    </div>
+
+    <!-- Embedded Scripts for State Management and Interaction -->
+    <script>
+        // ==========================================
+        // 🌟 ใส่ URL ของ Google Apps Script ที่ได้รับตรงนี้ 🌟
+        // ==========================================
+        const GOOGLE_APP_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw-IjULQBYKhi5-6q33EonwgMrlLy5q8GNyhNiOHJ0MdaBXEY_InfTNUvLmZjw9ycDn/exec";
+
+        // State Store
+        let appState = {
+            currentRole: 'teacher', 
+            isDirectorLoggedIn: false, 
+            activeTab: 'dashboard',
+            plans: [],
+            bookings: [],
+            selectedDay: '',
+            selectedPeriod: '',
+            selectedFileBase64: [], 
+            directorTempFileBase64: null 
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            // Check Google Web App Url state
+            const statusBadge = document.getElementById('connection-status-badge');
+            if (isGoogleScriptConfigured()) {
+                statusBadge.className = "text-xs bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-full font-semibold hidden md:flex items-center gap-1.5";
+                statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>เชื่อมต่อระบบ Google คลาวด์ออนไลน์แล้ว</span>`;
+            }
+
+            if(localStorage.getItem('app_state_lesson_plan')) {
+                appState = JSON.parse(localStorage.getItem('app_state_lesson_plan'));
+                appState.currentRole = 'teacher';
+                appState.activeTab = 'dashboard';
+            } else {
+                appState.plans = initialMockPlans;
+                appState.bookings = initialMockBookings;
+                saveState();
+            }
+
+            renderAll();
+            lucide.createIcons();
+        });
+
+        function isGoogleScriptConfigured() {
+            return GOOGLE_APP_SCRIPT_URL && GOOGLE_APP_SCRIPT_URL !== "" && !GOOGLE_APP_SCRIPT_URL.includes("XXXXXXXXXXXXXXXXXXXXXX");
+        }
+
+        function saveState() {
+            localStorage.setItem('app_state_lesson_plan', JSON.stringify(appState));
+        }
+
+        // Switch App Role Simulation
+        function switchRole(role) {
+            if (role === 'director' && !appState.isDirectorLoggedIn) {
+                openLoginModal();
+                return; 
+            }
+
+            appState.currentRole = role;
+            
+            const btnTeacher = document.getElementById('btn-role-teacher');
+            const btnDirector = document.getElementById('btn-role-director');
+            const bannerText = document.getElementById('role-text');
+            const bannerIcon = document.getElementById('role-icon-container');
+            const logoutBtn = document.getElementById('btn-director-logout');
+            const lockIcon = document.getElementById('role-director-lock-icon');
+
+            if(role === 'teacher') {
+                btnTeacher.className = "px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all duration-300 bg-indigo-600 text-white shadow-sm";
+                btnDirector.className = "px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all duration-300 text-indigo-300 hover:text-white";
+                bannerText.innerHTML = "คุณกำลังเข้าใช้งานในฐานะ: <strong>คุณครูผู้สอน</strong> (ส่งแผนการสอนออนไลน์ และคลิกจองนิเทศบนตารางสอนได้)";
+                bannerIcon.className = "bg-indigo-100 p-2 rounded-full text-indigo-600";
+                bannerIcon.innerHTML = `<i data-lucide="user" class="w-5 h-5"></i>`;
+                logoutBtn.classList.add('hidden');
+                
+                if (lockIcon) {
+                    lockIcon.setAttribute('data-lucide', appState.isDirectorLoggedIn ? 'unlock' : 'lock');
+                }
+            } else {
+                btnDirector.className = "px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all duration-300 bg-emerald-600 text-white shadow-sm";
+                btnTeacher.className = "px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all duration-300 text-indigo-300 hover:text-white";
+                bannerText.innerHTML = "คุณกำลังเข้าใช้งานในฐานะ: <strong>ผู้อำนวยการโรงเรียน (ผู้ประเมิน)</strong> (สามารถประเมินแผน, แนบไฟล์กลับ, และอนุมัติจองนิเทศ)";
+                bannerIcon.className = "bg-amber-100 p-2 rounded-full text-amber-600";
+                bannerIcon.innerHTML = `<i data-lucide="award" class="w-5 h-5"></i>`;
+                logoutBtn.classList.remove('hidden');
+
+                if (lockIcon) {
+                    lockIcon.setAttribute('data-lucide', 'unlock');
+                }
+            }
+
+            lucide.createIcons();
+            renderAll();
+            showToast(`สลับโหมดเป็น: ${role === 'teacher' ? 'คุณครู' : 'ผู้อำนวยการ'}`);
+        }
+
+        function openLoginModal() {
+            document.getElementById('director-login-modal').classList.remove('hidden');
+            document.getElementById('login-error-msg').classList.add('hidden');
+            document.getElementById('login-username').value = '';
+            document.getElementById('login-password').value = '';
+        }
+
+        function closeLoginModal() {
+            document.getElementById('director-login-modal').classList.add('hidden');
+        }
+
+        function submitDirectorLogin(e) {
+            e.preventDefault();
+            const userVal = document.getElementById('login-username').value.trim();
+            const passVal = document.getElementById('login-password').value.trim();
+
+            if (userVal === 'director' && passVal === '115599') {
+                appState.isDirectorLoggedIn = true;
+                saveState();
+                closeLoginModal();
+                showToast('เข้าสู่ระบบผู้บริหารสำเร็จ!');
+                switchRole('director');
+            } else {
+                const errorDiv = document.getElementById('login-error-msg');
+                errorDiv.classList.remove('hidden');
+            }
+        }
+
+        function logoutDirector() {
+            appState.isDirectorLoggedIn = false;
+            saveState();
+            showToast('ออกจากระบบผู้อำนวยการแล้ว');
+            
+            const lockIcon = document.getElementById('role-director-lock-icon');
+            if (lockIcon) {
+                lockIcon.setAttribute('data-lucide', 'lock');
+            }
+            
+            switchRole('teacher');
+        }
+
+        function switchTab(tabId) {
+            appState.activeTab = tabId;
+            
+            document.getElementById('tab-dashboard').classList.add('hidden');
+            document.getElementById('tab-submit-plan').classList.add('hidden');
+            document.getElementById('tab-booking').classList.add('hidden');
+            document.getElementById('tab-database-sync').classList.add('hidden');
+
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+            const navs = ['dashboard', 'submit-plan', 'booking', 'database-sync'];
+            navs.forEach(navName => {
+                const navBtn = document.getElementById(`nav-${navName}`);
+                if(navName === tabId) {
+                    if (navName === 'database-sync') {
+                        navBtn.className = "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors bg-emerald-50 text-emerald-700";
+                    } else {
+                        navBtn.className = "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors bg-indigo-50 text-indigo-600";
+                    }
+                } else {
+                    if (navName === 'database-sync') {
+                        navBtn.className = "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-emerald-600 hover:bg-emerald-50";
+                    } else {
+                        navBtn.className = "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-slate-600 hover:bg-slate-50 hover:text-indigo-600";
+                    }
+                }
+            });
+
+            renderAll();
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-message');
+            msgEl.textContent = message;
+            toast.classList.remove('opacity-0', 'translate-y-10', 'pointer-events-none');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-10', 'pointer-events-none');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 3000);
+        }
+
+        function renderAll() {
+            renderDashboardPlans();
+            renderBookedSchedules();
+            renderTimetableGrid();
+            renderDatabaseSimulator();
+
+            const approvedCount = appState.plans.filter(p => p.status === 'ตรวจแล้ว').length;
+            const pendingCount = appState.plans.filter(p => p.status === 'รอตรวจ').length;
+            document.getElementById('stat-approved').textContent = approvedCount;
+            document.getElementById('stat-booked').textContent = appState.bookings.length;
+            document.getElementById('badge-total-plans').textContent = appState.plans.length;
+            document.getElementById('badge-pending-plans').textContent = pendingCount;
+        }
+
+        // ฟังก์ชันรับการคลิกเปิดไฟล์อย่างปลอดภัยโดยไม่มี Syntax Error จากการแปลง String ตัวเต็ม
+        function handleOpenFile(planId, fileIndex) {
+            const plan = appState.plans.find(p => p.id === planId);
+            if (!plan) return;
+            const file = plan.files[fileIndex];
+            if (file) {
+                openFileInNewTab(file.name, file.base64);
+            }
+        }
+
+        function handleOpenDirectorFile(planId) {
+            const plan = appState.plans.find(p => p.id === planId);
+            if (plan && plan.directorFile) {
+                openFileInNewTab(plan.directorFile.name, plan.directorFile.base64);
+            }
+        }
+
+        function renderDashboardPlans() {
+            const tbody = document.getElementById('dashboard-plans-table-body');
+            tbody.innerHTML = '';
+
+            if (appState.plans.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="text-center py-8 text-slate-400">
+                            <i data-lucide="inbox" class="w-8 h-8 mx-auto mb-2 text-slate-300"></i>
+                            ไม่มีประวัติการส่งแผนการสอนในขณะนี้
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            appState.plans.forEach(plan => {
+                const statusStyles = {
+                    'ตรวจแล้ว': 'bg-emerald-100 text-emerald-800 border-emerald-200',
+                    'แก้ไข': 'bg-rose-100 text-rose-800 border-rose-200',
+                    'รอตรวจ': 'bg-amber-100 text-amber-800 border-amber-200'
+                };
+
+                const filesHtml = plan.files.map((file, idx) => `
+                    <button onclick="handleOpenFile('${plan.id}', ${idx})" class="flex items-center gap-1.5 text-indigo-600 hover:text-indigo-900 font-semibold text-xs border border-indigo-100 bg-indigo-50/50 px-2 py-1 rounded-md mt-1 truncate max-w-[150px]">
+                        <i data-lucide="file" class="w-3.5 h-3.5"></i>
+                        ${file.name}
+                    </button>
+                `).join('');
+
+                const directorFileHtml = plan.directorFile ? `
+                    <div class="mt-1">
+                        <button onclick="handleOpenDirectorFile('${plan.id}')" class="flex items-center gap-1 text-emerald-600 hover:text-emerald-900 font-bold text-xs bg-emerald-50 px-2 py-1 rounded border border-emerald-100 inline-flex truncate max-w-[150px]">
+                            <i data-lucide="file-check" class="w-3.5 h-3.5"></i>
+                            ${plan.directorFile.name}
+                        </button>
+                    </div>
+                ` : '<span class="text-slate-400 text-xs">-</span>';
+
+                let actionBtnHtml = '';
+                if (appState.currentRole === 'director') {
+                    actionBtnHtml = `
+                        <button onclick="openFeedbackModal('${plan.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-3 py-1.5 rounded-lg flex items-center gap-1 transition-all">
+                            <i data-lucide="check-square" class="w-3.5 h-3.5"></i>
+                            ตรวจประเมิน
+                        </button>
+                    `;
+                } else {
+                    actionBtnHtml = `
+                        <button onclick="deletePlan('${plan.id}')" class="text-rose-600 hover:text-rose-900 hover:bg-rose-50 p-1.5 rounded-lg transition-colors" title="ลบแผนการสอน">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    `;
+                }
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="py-4 px-4 text-xs font-mono text-slate-500">
+                            ${plan.timestamp}
+                        </td>
+                        <td class="py-4 px-4 font-medium text-slate-900">
+                            <div>${plan.teacher}</div>
+                            <div class="text-xs text-slate-400 mt-0.5 font-normal">${plan.subject}</div>
+                        </td>
+                        <td class="py-4 px-4">
+                            <div class="text-slate-700 font-semibold">${plan.department}</div>
+                            <div class="text-xs text-slate-500 mt-0.5">${plan.grade}</div>
+                        </td>
+                        <td class="py-4 px-4">
+                            <div class="font-medium text-slate-800 line-clamp-1">${plan.unit}</div>
+                            <div class="flex flex-wrap gap-1 mt-1">${filesHtml}</div>
+                        </td>
+                        <td class="py-4 px-4">
+                            <span class="inline-block px-2.5 py-1 text-xs font-semibold rounded-full border ${statusStyles[plan.status] || 'bg-slate-100'}">
+                                ${plan.status}
+                            </span>
+                        </td>
+                        <td class="py-4 px-4 text-center">
+                            <p class="text-xs text-slate-600 italic max-w-[200px] truncate mx-auto" title="${plan.comments}">"${plan.comments}"</p>
+                            <div class="mt-1 text-center justify-center flex">${directorFileHtml}</div>
+                        </td>
+                        <td class="py-4 px-4 text-right">
+                            ${actionBtnHtml}
+                        </td>
+                    </tr>
+                `;
+            });
+            lucide.createIcons();
+        }
+
+        function renderBookedSchedules() {
+            const container = document.getElementById('booked-list-container');
+            container.innerHTML = '';
+
+            if (appState.bookings.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-2 text-center py-6 text-slate-400 bg-slate-50 rounded-xl border border-slate-100">
+                        ไม่มีคิวจองนิเทศในสัปดาห์นี้
+                    </div>
+                `;
+                return;
+            }
+
+            appState.bookings.forEach(book => {
+                container.innerHTML += `
+                    <div class="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-100 p-4 rounded-xl flex items-center justify-between shadow-sm">
+                        <div class="flex items-center space-x-3">
+                            <div class="bg-emerald-100 text-emerald-800 p-2.5 rounded-xl">
+                                <i data-lucide="user-check" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-sm text-emerald-900">${book.teacher}</h4>
+                                <p class="text-xs text-emerald-700">${book.subject}</p>
+                                <p class="text-xs text-slate-600 mt-1 flex flex-col gap-0.5 font-medium">
+                                    <span class="flex items-center gap-1"><i data-lucide="calendar" class="w-3.5 h-3.5 text-emerald-600"></i> วันนัดหมาย: ${book.date}</span>
+                                    <span class="flex items-center gap-1"><i data-lucide="clock" class="w-3.5 h-3.5 text-emerald-600"></i> ${book.day} • ${book.period}</span>
+                                </p>
+                            </div>
+                        </div>
+                        <button onclick="cancelBooking('${book.id}')" class="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg transition-colors" title="ยกเลิกนัดหมาย">
+                            <i data-lucide="calendar-x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+            });
+            lucide.createIcons();
+        }
+
+        function renderTimetableGrid() {
+            const tbody = document.getElementById('interactive-timetable-body');
+            tbody.innerHTML = '';
+
+            const days = ['วันจันทร์', 'วันอังคาร', 'วันพุธ', 'วันพฤหัสบดี', 'วันศุกร์'];
+            const dayTextClass = {
+                'วันจันทร์': 'text-amber-600 font-bold',
+                'วันอังคาร': 'text-pink-600 font-bold',
+                'วันพุธ': 'text-emerald-600 font-bold',
+                'วันพฤหัสบดี': 'text-orange-600 font-bold',
+                'วันศุกร์': 'text-sky-600 font-bold'
+            };
+
+            const dayBgClass = {
+                'วันจันทร์': 'bg-amber-50/40',
+                'วันอังคาร': 'bg-pink-50/40',
+                'วันพุธ': 'bg-emerald-50/40',
+                'วันพฤหัสบดี': 'bg-orange-50/40',
+                'วันศุกร์': 'bg-sky-50/40'
+            };
+
+            const periods = [
+                'คาบ 1 (09.00-10.00)',
+                'คาบ 2 (10.00-11.00)',
+                'คาบ 3 (11.00-12.00)',
+                'คาบ 4 (13.00-14.00)',
+                'คาบ 5 (14.00-15.00)'
+            ];
+
+            days.forEach(day => {
+                let rowHtml = `<tr class="border-b border-slate-200 hover:bg-slate-50 transition-colors">`;
+                rowHtml += `<td class="py-4 px-2 font-bold border border-slate-200 ${dayBgClass[day]} ${dayTextClass[day]}">${day}</td>`;
+
+                // Add 3 periods before lunch
+                for (let i = 0; i < 3; i++) {
+                    rowHtml += buildCellHtml(day, periods[i]);
+                }
+
+                // Lunch column (statically disabled)
+                rowHtml += `<td class="bg-slate-100 text-slate-400 font-semibold border border-slate-200">พักกลางวัน</td>`;
+
+                // Add 2 periods after lunch
+                for (let i = 3; i < 5; i++) {
+                    rowHtml += buildCellHtml(day, periods[i]);
+                }
+
+                rowHtml += `</tr>`;
+                tbody.innerHTML += rowHtml;
+            });
+        }
+
+        function buildCellHtml(day, period) {
+            const isBooked = appState.bookings.find(b => b.day === day && b.period === period);
+            const isCurrentlySelected = (appState.selectedDay === day && appState.selectedPeriod === period);
+
+            if (isBooked) {
+                return `
+                    <td class="py-3 px-2 border border-slate-200 bg-slate-200 text-slate-500 font-medium">
+                        <div class="text-[10px] line-clamp-1 font-bold">${isBooked.teacher}</div>
+                        <div class="text-[9px] line-clamp-1 text-slate-400">${isBooked.subject}</div>
+                    </td>
+                `;
+            } else if (isCurrentlySelected) {
+                return `
+                    <td class="py-3 px-2 border border-slate-200 bg-indigo-500 text-white font-bold cursor-pointer transition-all scale-95 shadow-inner">
+                        กำลังเลือก
+                    </td>
+                `;
+            } else {
+                return `
+                    <td onclick="selectTimetableCell('${day}', '${period}')" 
+                        class="py-3 px-2 border border-slate-200 bg-white hover:bg-indigo-50 text-slate-600 hover:text-indigo-600 cursor-pointer font-medium transition-all">
+                        <span class="text-[10px] text-slate-300">ว่าง</span>
+                    </td>
+                `;
+            }
+        }
+
+        function selectTimetableCell(day, period) {
+            appState.selectedDay = day;
+            appState.selectedPeriod = period;
+
+            document.getElementById('display-day').value = day;
+            document.getElementById('display-period').value = period;
+
+            const submitBtn = document.getElementById('btn-submit-booking');
+            submitBtn.disabled = false;
+            submitBtn.className = "w-full md:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm px-8 py-3.5 rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer";
+
+            renderTimetableGrid();
+        }
+
+        // ==========================================
+        // 🚀 ฟังก์ชันส่งข้อมูลการจองนิเทศไปยัง Google Apps Script / Local Simulation
+        // ==========================================
+        async function handleBookingSubmission(e) {
+            e.preventDefault();
+
+            if (!appState.selectedDay || !appState.selectedPeriod) {
+                showToast('กรุณาคลิกเลือกคาบบนตารางเรียนก่อนกดยืนยัน');
+                return;
+            }
+
+            const teacherName = document.getElementById('booking-teacher-name').value.trim();
+            const rawDate = document.getElementById('booking-calendar-date').value;
+
+            if (!teacherName || !rawDate) {
+                showToast('กรุณากรอกชื่อ-นามสกุล และเลือกวันที่นัดหมายบนปฏิทิน');
+                return;
+            }
+
+            // แปลงปฏิทินไทย
+            let thaiFormattedDate = "ไม่ได้ระบุ";
+            const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+            const parts = rawDate.split('-');
+            if (parts.length === 3) {
+                const day = parseInt(parts[2]);
+                const monthIndex = parseInt(parts[1]) - 1;
+                const year = parseInt(parts[0]) + 543; 
+                thaiFormattedDate = `${day} ${months[monthIndex]} ${year}`;
+            }
+
+            const submitBtn = document.getElementById('btn-submit-booking');
+            const originalBtnHtml = submitBtn.innerHTML;
+
+            // ตรวจสอบสิทธิ์การเชื่อมโยงคลาวด์
+            if (isGoogleScriptConfigured()) {
+                // LOCK UI DURING CLOUD SYNC
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> <span>กำลังบันทึกลง Google Sheet...</span>`;
+                lucide.createIcons();
+
+                const payload = {
+                    action: "book_supervision",
+                    teacher: teacherName,
+                    date: rawDate,
+                    day: appState.selectedDay,
+                    period: appState.selectedPeriod,
+                    subject: "แผนวิชาที่ส่งล่าสุด"
+                };
+
+                try {
+                    // ส่งแบบ text/plain เพื่อเลี่ยงการตรวจเช็ค CORS preflight (OPTIONS) จากบราวเซอร์
+                    const response = await fetch(GOOGLE_APP_SCRIPT_URL, {
+                        method: "POST",
+                        mode: "cors",
+                        headers: {
+                            "Content-Type": "text/plain;charset=utf-8"
+                        },
+                        body: JSON.stringify(payload)
+                    });
+                    const result = await response.json();
+
+                    if (result.status === "success") {
+                        const newBooking = {
+                            id: result.bookingId,
+                            teacher: teacherName,
+                            day: appState.selectedDay,
+                            period: appState.selectedPeriod,
+                            date: thaiFormattedDate,
+                        };
+                        appState.bookings.push(newBooking);
+                        showToast('บันทึกคิวนัดหมายลง Google Sheets ออนไลน์สำเร็จแล้วครับ!');
+                    } else {
+                        throw new Error(result.message);
+                    }
+                } catch (error) {
+                    console.error("Cloud Booking Error:", error);
+                    showToast('เกิดข้อผิดพลาดในการเชื่อมต่อ Google Apps Script แต่ระบบได้จำลองคิวให้ชั่วคราว!');
+                    
+                    // Fallback to local booking if cloud fail
+                    saveLocalBookingFallback(teacherName, thaiFormattedDate);
+                }
+            } else {
+                // SANDBOX MODE: บันทึกจำลองในเบราว์เซอร์
+                saveLocalBookingFallback(teacherName, thaiFormattedDate);
+                showToast('จำลองการจองคิวนัดหมายลงระบบเรียบร้อย (สลับแท็บ Google Cloud เพื่อดูประวัติการซิงค์)');
+            }
+
+            // CLEANUP FORM
+            appState.selectedDay = '';
+            appState.selectedPeriod = '';
+            document.getElementById('display-day').value = '';
+            document.getElementById('display-period').value = '';
+            document.getElementById('booking-confirmation-form').reset();
+
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = originalBtnHtml;
+            submitBtn.className = "w-full md:w-auto bg-slate-300 text-slate-500 cursor-not-allowed font-bold text-sm px-8 py-3.5 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2";
+
+            saveState();
+            renderAll();
+        }
+
+        function saveLocalBookingFallback(teacherName, formattedDate) {
+            const newBooking = {
+                id: 'BOOK-' + Date.now().toString().slice(-4),
+                teacher: teacherName,
+                day: appState.selectedDay,
+                period: appState.selectedPeriod,
+                date: formattedDate,
+                subject: 'แผนวิชาวิทยาการคำนวณ'
+            };
+            appState.bookings.push(newBooking);
+        }
+
+        function cancelBooking(id) {
+            appState.bookings = appState.bookings.filter(b => b.id !== id);
+            saveState();
+            renderAll();
+            showToast('ยกเลิกคิวจองนิเทศการสอนเรียบร้อย');
+        }
+
+        function handleFileSelection(e) {
+            const files = e.target.files;
+            if(!files || files.length === 0) return;
+
+            appState.selectedFileBase64 = [];
+            
+            Array.from(files).forEach(file => {
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    appState.selectedFileBase64.push({
+                        name: file.name,
+                        size: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
+                        base64: evt.target.result 
+                    });
+                    renderFilePreviews();
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function renderFilePreviews() {
+            const container = document.getElementById('file-preview-deck-container');
+            const grid = document.getElementById('file-previews-grid');
+            
+            if (appState.selectedFileBase64.length === 0) {
+                container.classList.add('hidden');
+                return;
+            }
+
+            container.classList.remove('hidden');
+            grid.innerHTML = '';
+
+            appState.selectedFileBase64.forEach(file => {
+                let previewMediaHtml = '';
+                
+                if (file.base64.startsWith('data:image/')) {
+                    previewMediaHtml = `<img src="${file.base64}" class="w-full h-24 object-cover rounded-lg border border-slate-100" />`;
+                } else {
+                    previewMediaHtml = `
+                        <div class="w-full h-24 bg-indigo-50 border border-indigo-100 rounded-lg flex flex-col justify-center items-center text-indigo-500">
+                            <i data-lucide="file-text" class="w-8 h-8"></i>
+                            <span class="text-[10px] mt-1">ไฟล์เอกสาร</span>
+                        </div>
+                    `;
+                }
+
+                grid.innerHTML += `
+                    <div class="border border-slate-200 rounded-xl p-3 bg-white flex items-center space-x-3 shadow-sm relative">
+                        <div class="w-20 flex-shrink-0">
+                            ${previewMediaHtml}
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-xs font-bold text-slate-800 truncate" title="${file.name}">${file.name}</p>
+                            <p class="text-[10px] text-slate-400">${file.size}</p>
+                            <p class="text-[10px] text-emerald-600 font-semibold mt-1 flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> พร้อมประมวลผล
+                            </p>
+                        </div>
+                    </div>
+                `;
+            });
+
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 🚀 ฟังก์ชันส่งแผนการสอนและไฟล์แนบไปยัง Google Drive & Sheet ออนไลน์จริง
+        // ==========================================
+        async function handleFormSubmission(e) {
+            e.preventDefault();
+
+            const name = document.getElementById('teacher-name').value;
+            const dept = document.getElementById('department-group').value;
+            const grade = document.getElementById('grade-level').value;
+            const subject = document.getElementById('subject-name').value;
+            const unit = document.getElementById('learning-unit').value;
+
+            if (appState.selectedFileBase64.length === 0) {
+                showToast('กรุณาแนบไฟล์แผนการสอนอย่างน้อย 1 ไฟล์ก่อนทำการส่ง');
+                return;
+            }
+
+            const submitBtn = document.getElementById('btn-submit-plan-form');
+            const originalBtnHtml = submitBtn.innerHTML;
+
+            const timestamp = new Date();
+            const formattedTime = timestamp.toLocaleString('th-TH') + ' น.';
+
+            if (isGoogleScriptConfigured()) {
+                // CLOUD SENDING
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> <span>กำลังสตรีมไฟล์ไป Google Drive...</span>`;
+                lucide.createIcons();
+
+                const payload = {
+                    action: "submit_plan",
+                    teacher: name,
+                    department: dept,
+                    grade: grade,
+                    subject: subject,
+                    unit: unit,
+                    files: appState.selectedFileBase64 
+                };
+
+                try {
+                    const response = await fetch(GOOGLE_APP_SCRIPT_URL, {
+                        method: "POST",
+                        mode: "cors",
+                        headers: {
+                            "Content-Type": "text/plain;charset=utf-8"
+                        },
+                        body: JSON.stringify(payload)
+                    });
+                    const result = await response.json();
+
+                    if (result.status === "success") {
+                        // อัปเดตข้อมูลในหน้าเว็บ
+                        const newPlan = {
+                            id: result.planId,
+                            teacher: name,
+                            subject: subject,
+                            grade: grade,
+                            department: dept,
+                            unit: unit,
+                            status: 'รอตรวจ',
+                            comments: '-',
+                            files: result.fileUrls.map((url, index) => ({
+                                name: appState.selectedFileBase64[index].name,
+                                size: appState.selectedFileBase64[index].size,
+                                base64: url // เปลี่ยน Base64 เป็น URL บน Google Drive จริง!
+                            })),
+                            directorFile: null,
+                            timestamp: formattedTime
+                        };
+                        appState.plans.unshift(newPlan);
+                        showToast('สตรีมแผนและไฟล์ขึ้นคลัง Google Drive/Sheets เรียบร้อยครับ!');
+                    } else {
+                        throw new Error(result.message);
+                    }
+                } catch (error) {
+                    console.error("Cloud Plan Submission Error:", error);
+                    showToast('การส่งข้อมูลออนไลน์ล้มเหลว ระบบกำลังบันทึกจำลองไว้ในเครื่องให้ชั่วคราว!');
+                    saveLocalPlanFallback(name, dept, grade, subject, unit, formattedTime);
+                }
+            } else {
+                // SANDBOX Fallback
+                saveLocalPlanFallback(name, dept, grade, subject, unit, formattedTime);
+                showToast('ส่งแผนและเก็บไฟล์แบบจำลองเรียบร้อย (ตั้งค่า Apps Script เพื่อใช้งานออนไลน์จริง)');
+            }
+
+            // RESET FORM
+            document.getElementById('plan-submission-form').reset();
+            appState.selectedFileBase64 = [];
+            document.getElementById('file-preview-deck-container').classList.add('hidden');
+
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalBtnHtml;
+
+            saveState();
+            renderAll();
+            switchTab('dashboard');
+        }
+
+        function saveLocalPlanFallback(name, dept, grade, subject, unit, formattedTime) {
+            const newPlan = {
+                id: 'PLAN-' + Date.now().toString().slice(-4),
+                teacher: name,
+                subject: subject,
+                grade: grade,
+                department: dept,
+                unit: unit,
+                status: 'รอตรวจ',
+                comments: '-',
+                files: [...appState.selectedFileBase64],
+                directorFile: null,
+                timestamp: formattedTime
+            };
+            appState.plans.unshift(newPlan);
+        }
+
+        function deletePlan(id) {
+            appState.plans = appState.plans.filter(p => p.id !== id);
+            saveState();
+            renderAll();
+            showToast('ลบรายการแผนการสอนเรียบร้อย');
+        }
+
+        function renderDatabaseSimulator() {
+            // Google Sheets
+            const sheetBody = document.getElementById('sheet-sim-table-body');
+            sheetBody.innerHTML = '';
+
+            appState.plans.forEach(plan => {
+                sheetBody.innerHTML += `
+                    <tr class="hover:bg-slate-50 border-b border-slate-100">
+                        <td class="p-3 text-indigo-600">${plan.id}</td>
+                        <td class="p-3 font-semibold">${plan.teacher}</td>
+                        <td class="p-3">${plan.subject} (${plan.grade})</td>
+                        <td class="p-3 text-xs font-mono">${plan.timestamp}</td>
+                        <td class="p-3">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${plan.status === 'ตรวจแล้ว' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : plan.status === 'แก้ไข' ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}">
+                                ${plan.status}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            // Google Drive
+            const vault = document.getElementById('drive-sim-vault');
+            vault.innerHTML = '';
+
+            let fileCount = 0;
+            appState.plans.forEach(plan => {
+                plan.files.forEach((file, idx) => {
+                    fileCount++;
+                    // ดูว่าเป็นลิงก์จริงจาก Google Drive หรือข้อมูลจำลอง
+                    const isGoogleDriveLink = file.base64.startsWith('http');
+                    const onClickAction = isGoogleDriveLink ? `window.open('${file.base64}', '_blank')` : `handleOpenFile('${plan.id}', ${idx})`;
+                    
+                    vault.innerHTML += `
+                        <div class="flex items-center justify-between p-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-200/50 rounded-xl transition-all">
+                            <div class="flex items-center space-x-2.5 min-w-0">
+                                <div class="bg-indigo-100 text-indigo-700 p-2 rounded-lg">
+                                    <i data-lucide="file" class="w-4 h-4"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <p class="text-xs font-bold text-slate-700 truncate" title="${file.name}">${file.name}</p>
+                                    <p class="text-[9px] text-slate-400">อัปโหลดโดย ${plan.teacher} • ${file.size}</p>
+                                </div>
+                            </div>
+                            <button onclick="${onClickAction}" class="text-xs text-indigo-600 hover:text-indigo-900 font-bold px-2.5 py-1 hover:bg-white rounded border border-transparent hover:border-slate-200 transition-all">
+                                ${isGoogleDriveLink ? 'เปิด Drive' : 'Preview'}
+                            </button>
+                        </div>
+                    `;
+                });
+
+                if (plan.directorFile) {
+                    fileCount++;
+                    vault.innerHTML += `
+                        <div class="flex items-center justify-between p-2.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-all">
+                            <div class="flex items-center space-x-2.5 min-w-0">
+                                <div class="bg-emerald-100 text-emerald-700 p-2 rounded-lg">
+                                    <i data-lucide="file-check" class="w-4 h-4"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <p class="text-xs font-bold text-emerald-800 truncate" title="${plan.directorFile.name}">${plan.directorFile.name}</p>
+                                    <p class="text-[9px] text-emerald-600">แนบกลับโดย ผอ. • ${plan.directorFile.size}</p>
+                                </div>
+                            </div>
+                            <button onclick="handleOpenDirectorFile('${plan.id}')" class="text-xs text-emerald-600 hover:text-emerald-900 font-bold px-2.5 py-1 hover:bg-white rounded border border-transparent hover:border-emerald-200 transition-all">
+                                Preview
+                            </button>
+                        </div>
+                    `;
+                }
+            });
+
+            if (fileCount === 0) {
+                vault.innerHTML = `
+                    <div class="text-center py-12 text-slate-400">
+                        ไม่มีไฟล์อัปโหลดใน Google Drive
+                    </div>
+                `;
+            }
+
+            lucide.createIcons();
+        }
+
+        function exportGoogleSheetToCSV() {
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "ID,Teacher Name,Subject,Grade,Department,Learning Unit,Status,Director Comments,Timestamp\n";
+
+            appState.plans.forEach(p => {
+                const row = [
+                    p.id,
+                    `"${p.teacher}"`,
+                    `"${p.subject}"`,
+                    `"${p.grade}"`,
+                    `"${p.department}"`,
+                    `"${p.unit}"`,
+                    `"${p.status}"`,
+                    `"${p.comments}"`,
+                    `"${p.timestamp}"`
+                ].join(",");
+                csvContent += row + "\n";
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `google_sheet_lesson_plans_${new Date().toISOString().split('T')[0]}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('ดาวน์โหลดเอกสารรายงาน (CSV) เรียบร้อย');
+        }
+
+        // ==========================================
+        // 🚀 ระบบเปิดไฟล์ทันทีในแท็บใหม่ (Direct Open in New Tab System)
+        // ==========================================
+        function openFileInNewTab(fileName, base64Data) {
+            if (!base64Data) {
+                showToast('ไม่พบข้อมูลไฟล์');
+                return;
+            }
+            // หากเป็น Link ปลายทางที่สมบูรณ์อยู่แล้ว (จาก Google Drive) ให้เปิดแท็บใหม่ทันที
+            if (base64Data.startsWith('http')) {
+                window.open(base64Data, '_blank');
+                return;
+            }
+            
+            // ตรวจสอบและแสดงผลหน้าบิวท์อินกรณีเป็นข้อมูล Mockup เริ่มต้นของระบบ
+            if (base64Data === 'mock_pdf_base64_data' || base64Data === 'mock_director_pdf' || !base64Data.startsWith('data:')) {
+                const newTab = window.open();
+                if (newTab) {
+                    newTab.document.write('<!DOCTYPE html>' +
+                        '<html>' +
+                        '<head>' +
+                            '<title>ตัวอย่างไฟล์จำลอง: ' + fileName + '</title>' +
+                            '<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">' +
+                            '<script src="https://cdn.tailwindcss.com"><\/script>' +
+                            '<style>body { font-family: "Sarabun", sans-serif; }</style>' +
+                        '</head>' +
+                        '<body class="bg-slate-50 min-h-screen flex items-center justify-center p-6">' +
+                            '<div class="bg-white rounded-3xl shadow-xl border border-slate-100 p-8 text-center max-w-md w-full">' +
+                                '<div class="bg-indigo-50 text-indigo-600 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4">' +
+                                    '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-8 h-8"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>' +
+                                '</div>' +
+                                '<h2 class="text-xl font-bold text-slate-800 mb-2">' + fileName + '</h2>' +
+                                '<p class="text-xs text-slate-500 mb-6">นี่คือข้อมูลไฟล์จำลองระบบเริ่มต้น (Mockup File) สำหรับทดสอบการทำงานของบราวเซอร์</p>' +
+                                '<div class="bg-slate-50 rounded-xl p-4 text-left border border-slate-100 mb-6 text-xs text-slate-600 space-y-2">' +
+                                    '<p><strong>ชื่อเอกสาร:</strong> ' + fileName + '</p>' +
+                                    '<p><strong>ประเภทไฟล์จำลอง:</strong> ข้อมูลเบื้องต้นระบบ (Initial System Mockup)</p>' +
+                                    '<p class="text-emerald-600 font-semibold">✓ หากคุณครูส่งไฟล์หรือผู้อำนวยการแนบไฟล์จริง ระบบจะประมวลผลเป็นไฟล์จริงขึ้นแท็บใหม่ทันที</p>' +
+                                '</div>' +
+                                '<button onclick="window.close()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-6 py-2.5 rounded-xl transition-all">ปิดหน้าต่างนี้</button>' +
+                            '</div>' +
+                        '</body>' +
+                        '</html>');
+                    newTab.document.close();
+                } else {
+                    showToast('กรุณาอนุญาตให้บราวเซอร์เปิด Pop-up เพื่อดูไฟล์');
+                }
+                return;
+            }
+
+            try {
+                const mime = base64Data.substring(5, base64Data.indexOf(";"));
+                const base64WithoutHeader = base64Data.substring(base64Data.indexOf(",") + 1);
+                const byteCharacters = atob(base64WithoutHeader);
+                const byteNumbers = new Array(byteCharacters.length);
+                for (let i = 0; i < byteCharacters.length; i++) {
+                    byteNumbers[i] = byteCharacters.charCodeAt(i);
+                }
+                const byteArray = new Uint8Array(byteNumbers);
+                const blob = new Blob([byteArray], {type: mime});
+                const blobUrl = URL.createObjectURL(blob);
+
+                const newTab = window.open();
+                if (newTab) {
+                    if (mime === 'application/pdf' || mime.startsWith('image/')) {
+                        newTab.location.href = blobUrl;
+                    } else {
+                        // เอกสารประเภทอื่นๆ ให้ขึ้นหน้าจอแจ้งดาวน์โหลดในแท็บใหม่
+                        newTab.document.write('<!DOCTYPE html>' +
+                            '<html>' +
+                            '<head>' +
+                                '<title>ดาวน์โหลดไฟล์: ' + fileName + '</title>' +
+                                '<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">' +
+                                '<script src="https://cdn.tailwindcss.com"><\/script>' +
+                                '<style>body { font-family: "Sarabun", sans-serif; }</style>' +
+                            '</head>' +
+                            '<body class="bg-slate-50 min-h-screen flex items-center justify-center p-6">' +
+                                '<div class="bg-white rounded-3xl shadow-xl border border-slate-100 p-8 text-center max-w-md w-full">' +
+                                    '<div class="bg-indigo-50 text-indigo-600 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4">' +
+                                        '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-8 h-8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>' +
+                                    '</div>' +
+                                    '<h2 class="text-xl font-bold text-slate-800 mb-2">' + fileName + '</h2>' +
+                                    '<p class="text-xs text-slate-500 mb-6">คลิกปุ่มด้านล่างเพื่อทำการดาวน์โหลดไฟล์ลงเครื่องคอมพิวเตอร์ของคุณ</p>' +
+                                    '<a id="download-link" href="' + blobUrl + '" download="' + fileName + '" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-6 py-2.5 rounded-xl transition-all inline-block mb-3">ดาวน์โหลดไฟล์</a>' +
+                                    '<br>' +
+                                    '<button onclick="window.close()" class="text-xs text-slate-400 hover:text-slate-600 underline">ปิดหน้าต่างนี้</button>' +
+                                '</div>' +
+                                '<script>' +
+                                    'document.getElementById("download-link").click();' +
+                                '<\/script>' +
+                            '</body>' +
+                            '</html>');
+                        newTab.document.close();
+                    }
+                } else {
+                    showToast('กรุณาอนุญาตให้บราวเซอร์เปิด Pop-up เพื่อดูไฟล์');
+                }
+            } catch (e) {
+                console.error("Error opening file in tab:", e);
+                showToast('เกิดข้อผิดพลาดในการเปิดไฟล์');
+            }
+        }
+
+        // ==========================================
+        // 🚀 ระบบเปิดไฟล์ทันทีผ่านเว็บบราวเซอร์ (Direct Real File Opener & Previewer)
+        // ==========================================
+        function previewFile(fileName, base64Data) {
+            const modal = document.getElementById('preview-modal');
+            const title = document.getElementById('modal-title');
+            const content = document.getElementById('modal-content');
+
+            title.textContent = `ตัวอย่างไฟล์: ${fileName}`;
+            
+            if (!base64Data) {
+                content.innerHTML = `<p class="text-slate-500 text-sm">ไม่พบข้อมูลไฟล์</p>`;
+                modal.classList.remove('hidden');
+                return;
+            }
+
+            // กรณีไฟล์ถูกอัปโหลดขึ้น Google Drive เรียบร้อยแล้ว (ลิงก์เริ่มด้วย http)
+            if (base64Data.startsWith('http')) {
+                content.innerHTML = `
+                    <div class="text-center p-6 bg-white border border-slate-200 rounded-2xl shadow-sm max-w-md">
+                        <div class="bg-indigo-50 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4 text-indigo-600 shadow-inner">
+                            <i data-lucide="external-link" class="w-10 h-10"></i>
+                        </div>
+                        <h4 class="font-bold text-slate-800 text-sm truncate" title="${fileName}">${fileName}</h4>
+                        <p class="text-xs text-slate-500 mt-2">ไฟล์นี้ถูกอัปโหลดเก็บไว้บน Google Drive ออนไลน์ของโรงเรียนเรียบร้อยแล้ว</p>
+                        <div class="mt-5 flex justify-center">
+                            <button onclick="window.open('${base64Data}', '_blank')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-5 py-2.5 rounded-xl transition-all shadow-md inline-flex items-center gap-1.5">
+                                <i data-lucide="external-link" class="w-4 h-4"></i> เปิดอ่านใน Google Drive จริงทันที
+                            </button>
+                        </div>
+                    </div>
+                `;
+                modal.classList.remove('hidden');
+                lucide.createIcons();
+                return;
+            }
+
+            // ดำเนินการสร้างตัวพรีวิวจากข้อมูลไบนารีจำลอง (Base64) ในเครื่อง
+            try {
+                const mime = base64Data.substring(5, base64Data.indexOf(";"));
+                
+                // ถอดรหัสไฟล์ Base64 กลับเป็น Binary Array และสร้าง Blob URL ชั่วคราวเพื่อให้เปิดอ่านได้ทันทีบนบราวเซอร์
+                const base64WithoutHeader = base64Data.substring(base64Data.indexOf(",") + 1);
+                const byteCharacters = atob(base64WithoutHeader);
+                const byteNumbers = new Array(byteCharacters.length);
+                for (let i = 0; i < byteCharacters.length; i++) {
+                    byteNumbers[i] = byteCharacters.charCodeAt(i);
+                }
+                const byteArray = new Uint8Array(byteNumbers);
+                const blob = new Blob([byteArray], {type: mime});
+                const blobUrl = URL.createObjectURL(blob);
+
+                if (mime.startsWith('image/')) {
+                    // แสดงรูปภาพใน Modal พร้อมปุ่มเปิดแท็บใหม่
+                    content.innerHTML = `
+                        <div class="flex flex-col items-center gap-4 w-full">
+                            <img src="${blobUrl}" class="max-w-full max-h-[50vh] object-contain rounded-xl shadow-md border border-slate-200" alt="${fileName}" />
+                            <button onclick="window.open('${blobUrl}', '_blank')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all shadow inline-flex items-center gap-1">
+                                <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> เปิดรูปภาพขนาดเต็มในแท็บใหม่
+                            </button>
+                        </div>
+                    `;
+                } else if (mime === 'application/pdf') {
+                    // แสดง PDF ทันทีในตัวเว็บไซต์ผ่าน iframe เพื่อให้อ่านแผนการสอนได้เลย
+                    content.innerHTML = `
+                        <div class="flex flex-col items-center gap-4 w-full h-full min-h-[55vh]">
+                            <iframe src="${blobUrl}" class="w-full flex-1 min-h-[48vh] rounded-xl border border-slate-200 shadow-inner bg-white" style="border: none;"></iframe>
+                            <div class="flex gap-2">
+                                <button onclick="window.open('${blobUrl}', '_blank')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all shadow inline-flex items-center gap-1.5">
+                                    <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> เปิดอ่านเต็มจอในแท็บใหม่
+                                </button>
+                                <a href="${blobUrl}" download="${fileName}" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition-all shadow inline-flex items-center gap-1.5">
+                                    <i data-lucide="download" class="w-3.5 h-3.5"></i> ดาวน์โหลด PDF
+                                </a>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    // สำหรับไฟล์ประเภทอื่น ๆ เช่น .docx, .xlsx (ที่เบราว์เซอร์ไม่รองรับการเปิดอ่านโดยตรง) ให้แสดงหน้าต่างดาวน์โหลด
+                    content.innerHTML = `
+                        <div class="text-center max-w-sm p-6 bg-white border border-slate-200 rounded-2xl shadow-sm">
+                            <div class="bg-indigo-50 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4 text-indigo-600 shadow-inner">
+                                <i data-lucide="file-text" class="w-10 h-10"></i>
+                            </div>
+                            <h4 class="font-bold text-slate-800 text-sm truncate" title="${fileName}">${fileName}</h4>
+                            <p class="text-xs text-slate-400 mt-2">เบราว์เซอร์ไม่สนับสนุนการเปิดอ่านไฟล์นี้โดยตรง คุณสามารถดาวน์โหลดไฟล์นี้ลงคอมพิวเตอร์ของคุณเพื่อเปิดใช้งานได้ทันที</p>
+                            <a href="${blobUrl}" download="${fileName}" class="mt-5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-5 py-2.5 rounded-xl transition-all shadow-md inline-flex items-center gap-1.5">
+                                <i data-lucide="download" class="w-4 h-4"></i> ดาวน์โหลดไฟล์ลงเครื่องคอมพิวเตอร์
+                            </a>
+                        </div>
+                    `;
+                }
+            } catch (e) {
+                console.error("Error generating Real File Preview:", e);
+                // ในกรณีที่เป็นไฟล์ Mockup ตั้งต้นของระบบ (ไม่ได้ใช้ Base64 จริง หรือประมวลผลล้มเหลว)
+                content.innerHTML = `
+                    <div class="text-center max-w-sm p-6 bg-white border border-slate-200 rounded-2xl shadow-sm">
+                        <div class="bg-amber-50 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4 text-amber-500 shadow-inner">
+                            <i data-lucide="file-warning" class="w-10 h-10"></i>
+                        </div>
+                        <h4 class="font-bold text-slate-800 text-sm truncate" title="${fileName}">${fileName}</h4>
+                        <p class="text-xs text-slate-400 mt-2">ระบบพรีวิวจำลองเปิดแผนการสอนสำเร็จ (เนื่องจากเป็นข้อมูลตั้งต้นที่อัดเข้าระบบไว้ จึงพรีวิวได้ในโหมดจำลองเท่านั้น)</p>
+                    </div>
+                `;
+            }
+
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closePreviewModal() {
+            document.getElementById('preview-modal').classList.add('hidden');
+        }
+
+        function openFeedbackModal(planId) {
+            const plan = appState.plans.find(p => p.id === planId);
+            if(!plan) return;
+
+            document.getElementById('feedback-plan-id').value = planId;
+            document.getElementById('director-comments').value = plan.comments !== '-' ? plan.comments : '';
+            document.getElementById('director-file-badge').classList.add('hidden');
+            appState.directorTempFileBase64 = null;
+
+            const statusRadios = document.getElementsByName('plan-status');
+            for (let r of statusRadios) {
+                if (r.value === plan.status) {
+                    r.checked = true;
+                }
+            }
+
+            document.getElementById('feedback-modal').classList.remove('hidden');
+        }
+
+        function closeFeedbackModal() {
+            document.getElementById('feedback-modal').classList.add('hidden');
+        }
+
+        function handleDirectorFileSelection(e) {
+            const file = e.target.files[0];
+            if(!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                appState.directorTempFileBase64 = {
+                    name: file.name,
+                    size: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
+                    base64: evt.target.result
+                };
+
+                const badge = document.getElementById('director-file-badge');
+                badge.textContent = `✓ แนบไฟล์: ${file.name} สําเร็จ`;
+                badge.classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function saveDirectorFeedback(e) {
+            e.preventDefault();
+
+            const planId = document.getElementById('feedback-plan-id').value;
+            const comments = document.getElementById('director-comments').value;
+            const statusRadios = document.getElementsByName('plan-status');
+            let selectedStatus = 'ตรวจแล้ว';
+
+            for (let r of statusRadios) {
+                if (r.checked) {
+                    selectedStatus = r.value;
+                    break;
+                }
+            }
+
+            const planIndex = appState.plans.findIndex(p => p.id === planId);
+            if (planIndex !== -1) {
+                appState.plans[planIndex].status = selectedStatus;
+                appState.plans[planIndex].comments = comments;
+                
+                if (appState.directorTempFileBase64) {
+                    appState.plans[planIndex].directorFile = appState.directorTempFileBase64;
+                }
+            }
+
+            saveState();
+            closeFeedbackModal();
+            renderAll();
+            showToast('บันทึกผลการประเมินแผนและอัปเดตสถานะเข้าคลาวด์เรียบร้อยครับ');
+        }
+    </script>
+</body>
+</html>
